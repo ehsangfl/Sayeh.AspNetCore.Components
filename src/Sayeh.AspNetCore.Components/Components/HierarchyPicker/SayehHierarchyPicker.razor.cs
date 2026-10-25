@@ -33,8 +33,19 @@ partial class SayehHierarchyPicker<TItem> where TItem : class
     [Parameter]
     public RenderFragment? TreeChildContent { get; set; }
 
+    /// <summary>
+    /// Lazy-loads the tree dialog's nodes (children are rendered only when their parent is expanded).
+    /// <c>null</c> (default) decides automatically: enabled when <see cref="Items"/> has more than
+    /// <see cref="LazyLoadThreshold"/> items. Set <c>true</c>/<c>false</c> to force it.
+    /// </summary>
     [Parameter]
-    public bool Virtualize { get; set; }
+    public bool? Virtualize { get; set; }
+
+    /// <summary>
+    /// Item count above which lazy loading is enabled when <see cref="Virtualize"/> is <c>null</c>.
+    /// </summary>
+    [Parameter]
+    public int LazyLoadThreshold { get; set; } = 100;
 
     [Parameter]
     public Func<TItem, TItem?>? Parent { get; set; }
@@ -100,7 +111,12 @@ partial class SayehHierarchyPicker<TItem> where TItem : class
     async void OpenDialog()
     {
         await _autocomplete.CloseDropdownAsync();
-        var parameter = new DialogParameters<TItem>() { Modal = true, Content = _internalSelectedItem };
+        var parameter = new DialogParameters<TItem>()
+        {
+            Modal = true,
+            Content = _internalSelectedItem,
+            Title = Label ?? Resources.SelectFromTree,
+        };
 
         parameter["Parameters"] = new HierarchyDialog<TItem>.Parameters(
             TreeItems ?? (Parent is null ? Items : Items?.Where(w => Parent?.Invoke(w) is null)),
@@ -109,12 +125,28 @@ partial class SayehHierarchyPicker<TItem> where TItem : class
             TreeItemTemplate.Or(ItemTemplate),
             TreeChildContent,
             DisplayMember,
-            Virtualize);
+            ShouldVirtualize());
 
         //DialogService.CreateDialogCallback(this, TreeCallback);
-        var reference = await DialogService.ShowPanelAsync<TItem>(typeof(HierarchyDialog<TItem>), _internalSelectedItem!, parameter);
+        var reference = await DialogService.ShowDialogAsync<TItem>(typeof(HierarchyDialog<TItem>), _internalSelectedItem!, parameter);
         var result = await reference.Result;
         await TreeCallback(result);
+    }
+
+    /// <summary>
+    /// Resolved once per dialog open (the dialog seeds it in OnInitialized), so the tree's mode never
+    /// flips while it is displayed - switching it on a live tree would collapse/re-render every node.
+    /// Counting stops at the threshold, so a large lazy enumerable is not fully enumerated.
+    /// </summary>
+    bool ShouldVirtualize()
+    {
+        if (Virtualize.HasValue)
+            return Virtualize.Value;
+        var source = Items ?? TreeItems;
+        if (source is null)
+            return false;
+        var count = source.TryGetNonEnumeratedCount(out var c) ? c : source.Take(LazyLoadThreshold + 1).Count();
+        return count > LazyLoadThreshold;
     }
 
     void OnOptionsSearch(OptionsSearchEventArgs<TItem> e)

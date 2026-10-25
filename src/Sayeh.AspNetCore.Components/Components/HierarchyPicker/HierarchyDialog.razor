@@ -1,18 +1,16 @@
 ﻿@implements IDialogContentComponent<TItem?>
 @typeparam TItem
 @namespace Sayeh.AspNetCore.Components
-<FluentDialogHeader>
-    <FluentDialogBody>
-        <SayehTreeView Items="Items"
-                       Parent=ParentItem
-                       Children="Children"
-                       @bind-SelectedItem="_selectedItem"
-                       ItemTemplate="ItemTemplate"
-                       Virtualize=Virtualize 
-                       DisplayMember=DisplayMember
-                       ChildContent="ChildContent"/>
-    </FluentDialogBody>
-    <FluentDialogFooter>
-        <FluentButton OnClick="CloseModal">@Resources.Select</FluentButton>
-    </FluentDialogFooter>
-</FluentDialogHeader>
+<FluentDialogBody Class="sayeh-dialog-autosize" Style="overflow:auto">
+    <SayehTreeView Items="Items"
+                   Parent=ParentItem
+                   Children="Children"
+                   @bind-SelectedItem="_selectedItem"
+                   ItemTemplate="ItemTemplate"
+                   Virtualize=Virtualize
+                   DisplayMember=DisplayMember
+                   ChildContent="ChildContent"/>
+</FluentDialogBody>
+<FluentDialogFooter>
+    <FluentButton Appearance="Appearance.Accent" OnClick="CloseModal">@Resources.Select</FluentButton>
+</FluentDialogFooter>
