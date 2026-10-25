@@ -2,7 +2,7 @@
 @namespace Sayeh.AspNetCore.Components
 @inherits SayehPropertyColumn<TItem, TValue>
 @typeparam TItem where TItem : class
-@typeparam TValue  where TValue: struct
+@typeparam TValue
 @{
     InternalGridContext.Grid.AddColumn(this);
 }
@@ -26,7 +26,9 @@
 
     protected internal override void CellContent(RenderTreeBuilder builder, TItem item)
     {
-        builder.AddContent(10, _cellTextFunc!(item));
+        // An unset (default) date shows empty; formatting it may also fail (e.g. the Persian calendar starts in 622)
+        if (!IsUnset(_compiledProperty!(item)))
+            builder.AddContent(10, _cellTextFunc!(item));
     }
 
 }

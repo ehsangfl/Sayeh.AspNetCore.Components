@@ -9,7 +9,6 @@ namespace Sayeh.AspNetCore.Components
 {
     partial class SayehDatePickerColumn<TItem,TValue> :  IEditableColumn<TItem> 
         where TItem : class
-        where TValue : struct
     {
 
         private TItem? Item;
@@ -45,8 +44,13 @@ namespace Sayeh.AspNetCore.Components
         public void BeginEdit(TItem item)
         {
             Item = item;
-            internalValue = _compiledProperty!(item).ToDateTime();
+            // A nullable date may be empty, a non-nullable one unset (e.g. a new row): both edit as empty
+            object? value = _compiledProperty!(item);
+            internalValue = IsUnset(value) ? null : value!.ToDateTime();
         }
+
+        /// <summary>Whether a date is empty: null or unset (<see cref="DateTime.MinValue"/>).</summary>
+        private static bool IsUnset(object? value) => value is DateTime dateTime ? dateTime.None() : value.None();
 
         public void CancelEdit()
         {

@@ -15,8 +15,7 @@ partial class SayehDataGridCell<TItem>
 
 	public void MakeValid()
 	{
-		this.Class ??= string.Empty;
-		this.Class.Replace("invalid", "");
+		this.Class = (this.Class ?? string.Empty).Replace(" invalid ", "");
         ErrorMessage = null;
         StateHasChanged();
 	}

@@ -90,19 +90,31 @@ namespace Sayeh.AspNetCore.Components
                 return false;
             CommitEdit();
             _validationContext!.MemberName = null;
-            var isValid = Validator.TryValidateObject(Item!, _validationContext!, _validationResult!);
+            // All the attributes, not only [Required] (e.g. GuidRequired on a combobox's foreign key)
+            var isValid = Validator.TryValidateObject(Item!, _validationContext!, _validationResult!, validateAllProperties: true);
             if (!isValid)
-            {
-                foreach (var cell in cells.Where(w => w.Value.Column?.IsEditable ?? false))
-                {
-                    var errorMessages = string.Join("<br>", _validationResult!.Where(a => a.MemberNames.Any(a => a == ((IEditableColumn<TItem>)cell.Value.Column!).GetEditPropertyPath())).Select(s=> s.ErrorMessage));
-                    if (!string.IsNullOrEmpty(errorMessages))
-                    {
-                        cell.Value.MakeInvalid(errorMessages);
-                    }
-                }
-            }
+                ShowErrors();
             return isValid;
+        }
+
+        /// <summary>
+        /// Shows each validation error on the cell of its property; errors of a property without an editable column
+        /// (or of the whole item) on the first editable cell, so the row never refuses to commit without saying why.
+        /// </summary>
+        private void ShowErrors()
+        {
+            var editableCells = cells.Values.Where(w => w.Column?.IsEditable ?? false).OrderBy(o => o.ColumnIndex).ToList();
+            var paths = editableCells.Select(s => ((IEditableColumn<TItem>)s.Column!).GetEditPropertyPath()).ToList();
+            var unmatched = _validationResult!.Where(w => !w.MemberNames.Any(a => paths.Contains(a))).Select(s => s.ErrorMessage).ToList();
+            for (var i = 0; i < editableCells.Count; i++)
+            {
+                var errorMessages = _validationResult!.Where(a => a.MemberNames.Any(a => a == paths[i])).Select(s => s.ErrorMessage);
+                if (i == 0)
+                    errorMessages = errorMessages.Concat(unmatched);
+                var error = string.Join("<br>", errorMessages.Distinct());
+                if (!string.IsNullOrEmpty(error))
+                    editableCells[i].MakeInvalid(error);
+            }
         }
 
         private bool CommitCell()
@@ -121,9 +133,12 @@ namespace Sayeh.AspNetCore.Components
                 if (string.IsNullOrEmpty(_validationContext!.MemberName))
                     return true;
                 //if property does not have valide data or event has Cancel == true, prevent cell change and set focuse to previouse cell
-                if (!Validator.TryValidateProperty(cprvcol.GetCurrentValue(), _validationContext, _validationResult)
+                if (!Validator.TryValidateProperty(ValueToValidate(cprvcol.GetCurrentValue(), _validationContext.MemberName), _validationContext, _validationResult)
                     || !Grid.EditEndingForCell(Item!, cprvcol.GetEditPropertyPath(), cprvcol.GetCurrentValue(), EditActionEnum.Commit))
                 {
+                    var error = string.Join("<br>", _validationResult!.Where(w => w.MemberNames.Contains(_validationContext.MemberName)).Select(s => s.ErrorMessage).Distinct());
+                    if (!string.IsNullOrEmpty(error))
+                        _currentEditCell.MakeInvalid(error);
                     col.SetFocuse();
                     return false;
                 }
@@ -135,6 +150,18 @@ namespace Sayeh.AspNetCore.Components
 
             }
             return true;
+        }
+
+        /// <summary>
+        /// An empty editor (e.g. a combobox with nothing picked) gives null, which is stored as the default of a
+        /// non-nullable property; validate that, since <see cref="Validator"/> throws on null for a value type.
+        /// </summary>
+        private static object? ValueToValidate(object? value, string propertyName)
+        {
+            if (value is not null)
+                return value;
+            var type = typeof(TItem).GetProperty(propertyName)?.PropertyType;
+            return type is { IsValueType: true } && Nullable.GetUnderlyingType(type) is null ? Activator.CreateInstance(type) : null;
         }
 
         private void ColBeginEdit(SayehColumnBase<TItem> col)
