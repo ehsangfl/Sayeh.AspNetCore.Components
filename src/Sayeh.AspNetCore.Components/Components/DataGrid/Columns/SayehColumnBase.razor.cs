@@ -248,14 +248,15 @@ namespace Sayeh.AspNetCore.Components
                 var thisSort = this as ISortableColumn<TItem>;
                 if (thisSort is not null)
                 {
-                    if (!thisSort.SortDirection.HasValue)
-                        thisSort.SortDirection = ListSortDirection.Descending;
-                    thisSort.SortDirection = thisSort.SortDirection.Value switch
+                    // Cycle: no sort -> ascending -> descending -> no sort
+                    thisSort.SortDirection = thisSort.SortDirection switch
                     {
+                        null => ListSortDirection.Ascending,
                         ListSortDirection.Ascending => ListSortDirection.Descending,
-                        ListSortDirection.Descending => ListSortDirection.Ascending,
-                        _ => ListSortDirection.Ascending
+                        _ => null
                     };
+                    if (!thisSort.SortDirection.HasValue)
+                        thisSort.SortOrder = 0;
                     Grid.ApplySort(thisSort);
                 }
             }
