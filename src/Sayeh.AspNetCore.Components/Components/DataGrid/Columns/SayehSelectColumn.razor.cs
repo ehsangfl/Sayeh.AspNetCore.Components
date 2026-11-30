@@ -80,7 +80,7 @@ namespace Sayeh.AspNetCore.Components
         private void UpdateChecked(bool e, TItem item)
         {
             if (PropertyInfo is not null)
-                PropertyInfo.SetValue(item, e);
+                SetPropertyValue(item, e);
             if (e)
                 _selectedItemsCount++;
             else if (_selectedItemsCount > 0)
@@ -141,7 +141,7 @@ namespace Sayeh.AspNetCore.Components
             if (Grid.Virtualize)
             {
                 foreach (var item in Grid.Items)
-                    PropertyInfo?.SetValue(item, e);
+                    SetPropertyValue(item, e);
                 InternalGridContext.ApplySelectedItems(e == true);
             }
             else

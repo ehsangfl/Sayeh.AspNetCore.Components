@@ -47,7 +47,7 @@ public partial class SayehCheckboxColumn<TItem> : IEditableColumn<TItem> where T
         if (PropertyInfo is not null)
         {
             IsNull = false;
-            PropertyInfo.SetValue(Item, internalValue);
+            SetPropertyValue(Item, internalValue);
         }
     }
 

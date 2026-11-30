@@ -35,9 +35,9 @@ namespace Sayeh.AspNetCore.Components
             if (PropertyInfo is not null)
             {
                 if (!internalValue.HasValue && typeof(TValue).IsNullableType())
-                    PropertyInfo.SetValue(Item, default(TValue));
+                    SetPropertyValue(Item, default(TValue));
                 else
-                    PropertyInfo.SetValue(Item, internalValue);
+                    SetPropertyValue(Item, internalValue);
             }
         }
 

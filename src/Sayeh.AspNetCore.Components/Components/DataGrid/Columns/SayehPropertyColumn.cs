@@ -39,6 +39,21 @@ public partial class SayehPropertyColumn<[DynamicallyAccessedMembers(Dynamically
     /// <inheritdoc />
     public PropertyInfo? PropertyInfo { get; protected set; }
 
+    /// <summary>For a nested path (<c>f => f.Contact.Tell</c>), gets the object that declares <see cref="PropertyInfo"/> from a row; null when the property is on the row itself.</summary>
+    private Func<TItem, object?>? _propertyOwner;
+
+    /// <summary>Writes <paramref name="value"/> to the bound property of <paramref name="item"/>, following a nested path to its owner. Does nothing when an object on the path is null.</summary>
+    public void SetPropertyValue(TItem item, object? value)
+    {
+        if (PropertyInfo is null)
+            return;
+        object? target;
+        try { target = _propertyOwner is null ? item : _propertyOwner(item); }
+        catch (NullReferenceException) { return; }
+        if (target is not null)
+            PropertyInfo.SetValue(target, value);
+    }
+
     /// <inheritdoc />
     [Parameter] public Expression<Func<TItem, TValue>> Property { get; set; } = default!;
 
@@ -87,6 +102,7 @@ public partial class SayehPropertyColumn<[DynamicallyAccessedMembers(Dynamically
             {
                 var titemType = typeof(TItem);
                 PropertyInfo = titemType.GetProperty(PropertyName);
+                _propertyOwner = null;
                 if (PropertyInfo is null && titemType.IsA<ICustomTypeProvider>())
                     PropertyInfo = ((ICustomTypeProvider)Activator.CreateInstance(titemType)!)?.GetCustomType().GetProperty(PropertyName);
                 if (PropertyInfo is not null)
@@ -132,13 +148,25 @@ public partial class SayehPropertyColumn<[DynamicallyAccessedMembers(Dynamically
                 {
                     _cellTextFunc = item => _compiledProperty!(item)?.ToString();
                 }
-                if (Property.Body is MemberExpression memberExpression)
-                    PropertyInfo = memberExpression.Member as PropertyInfo;
-                else if (Property.Body is UnaryExpression { NodeType: System.Linq.Expressions.ExpressionType.Convert } unary
-                         && unary.Operand is MemberExpression innerMember)
-                    PropertyInfo = innerMember.Member as PropertyInfo;
+                var member = Property.Body switch
+                {
+                    MemberExpression m => m,
+                    UnaryExpression { NodeType: ExpressionType.Convert, Operand: MemberExpression m } => m,
+                    _ => null,
+                };
+                if (member is not null)
+                {
+                    PropertyInfo = member.Member as PropertyInfo;
+                    _propertyOwner = member.Expression is { } owner and not ParameterExpression
+                        ? Expression.Lambda<Func<TItem, object?>>(Expression.Convert(owner, typeof(object)), Property.Parameters).Compile()
+                        : null;
+                }
             }
-            else PropertyInfo = null;
+            else
+            {
+                PropertyInfo = null;
+                _propertyOwner = null;
+            }
         }
         if (PropertyInfo is null || PropertyInfo.DeclaringType is null || !titleHasChanged)
             return;

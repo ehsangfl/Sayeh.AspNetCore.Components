@@ -84,7 +84,7 @@ namespace Sayeh.AspNetCore.Components
 
             if (Item is null) return;
             if (PropertyInfo is not null && ValueMember is not null)
-                PropertyInfo.SetValue(Item, GetCurrentValue());
+                SetPropertyValue(Item, GetCurrentValue());
             if (selectedItemPropertyInfo is not null)
                 selectedItemPropertyInfo.SetValue(Item, _selectedItem);
         }

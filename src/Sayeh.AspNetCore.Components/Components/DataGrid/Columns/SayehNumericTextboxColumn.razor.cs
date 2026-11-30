@@ -58,7 +58,7 @@ namespace Sayeh.AspNetCore.Components
             if (Item is null) return;
             if (PropertyInfo is not null)
             {
-                PropertyInfo.SetValue(Item, internalValue);
+                SetPropertyValue(Item, internalValue);
             }
         }
 
