@@ -135,6 +135,12 @@ public partial class SayehDataGridCell<TItem> : FluentComponentBase, IDisposable
         }
     }
 
+    /// <summary>
+    /// While its row is edited, a cell showing an editor is not a tab stop itself, so Tab moves straight from one
+    /// editor to the next instead of stopping on each cell first.
+    /// </summary>
+    private int TabIndex => Owner?.Mode == DataGridItemMode.Edit && Column is { IsEditable: true, InternalIsReadonly: false } ? -1 : 0;
+
     internal void HandleOnCellClickAsync()
     {
         _isSelected = true;
@@ -174,7 +180,7 @@ public partial class SayehDataGridCell<TItem> : FluentComponentBase, IDisposable
         if (Item is null)
             return;
         _isSelected = selected;
-        ((SayehSelectColumn<TItem>)Column!)?.PropertyInfo?.SetValue(Item, selected);
+        ((SayehSelectColumn<TItem>)Column!)?.SetPropertyValue(Item, selected);
         StateHasChanged();
     }
 
