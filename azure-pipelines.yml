@@ -8,6 +8,16 @@ variables:
   buildConfiguration: 'Release'
 
 steps:
+# Pin the .NET SDK to the one in global.json. windows-latest's default SDK can be
+# newer than ours; an unpinned SDK is the suspected cause of the Razor CS0029 error
+# in SayehDataGrid (ElementReference -> RowHeaderColumn<TItem>), which does not
+# reproduce with SDK 8.0.418, 10.0.115 or 10.0.400.
+- task: UseDotNet@2
+  displayName: 'Use .NET SDK from global.json'
+  inputs:
+    packageType: sdk
+    useGlobalJson: true
+
 - task: DotNetCoreCLI@2
   displayName: 'restore Sayeh.AspNetCore.Essentials.Core'
   inputs:
