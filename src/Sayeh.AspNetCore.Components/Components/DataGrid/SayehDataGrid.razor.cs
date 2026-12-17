@@ -420,7 +420,7 @@ namespace Sayeh.AspNetCore.Components
             if (_checkColumnOptionsPosition && _displayOptionsForColumn is not null)
             {
                 _checkColumnOptionsPosition = false;
-                _ = Module?.InvokeVoidAsync("checkColumnOptionsPosition", _gridReference, ".col-options").AsTask();
+                _ = Module?.InvokeVoidAsync("checkColumnPopupPosition", _gridReference, ".col-options").AsTask();
             }
             if (_checkColumnResizePosition && _displayResizeForColumn is not null)
             {
