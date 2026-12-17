@@ -14,6 +14,23 @@
         display: grid;
     }
 
+/* Wraps the <table>. It takes over the table's role as a flex item (flex: 1) and never grows
+   wider than its parent. It only becomes a scroll container once watchGridOverflow() in
+   SayehDataGrid.razor.js adds .sayeh-scroll, which it does only when the columns are wider than
+   the space available. Grids that fit therefore keep scrolling with the page, and popups/editor
+   dropdowns are not clipped. In scroll mode the JS also caps max-height at the visible height of
+   the nearest scrolling ancestor, so the wrapper scrolls in both axes, keeping sticky headers and
+   Virtualize working, and the horizontal scrollbar stays on screen. */
+.sayeh-data-grid-container {
+    flex: 1;
+    min-width: 0;
+    max-width: 100%;
+}
+
+    .sayeh-data-grid-container.sayeh-scroll {
+        overflow: auto;
+    }
+
 .grid thead,
 .grid tbody {
     display: contents;

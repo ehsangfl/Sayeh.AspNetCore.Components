@@ -32,12 +32,122 @@ export function unlockGridColumnWidths(gridElement) {
     delete gridElement.dataset.preLockGridTemplateColumns;
 }
 
+function getGridContainer(gridElement) {
+    const parent = gridElement?.parentElement;
+    return parent && parent.classList.contains('sayeh-data-grid-container') ? parent : null;
+}
+
+function findVerticalScrollAncestor(element) {
+    for (let e = element; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+        if (getComputedStyle(e).overflowY !== 'visible') {
+            return e;
+        }
+    }
+    return null;
+}
+
+// Total width the columns need. In grid display mode the <table> always fills its container and
+// the tracks overflow it, so add up the resolved track sizes. In table display mode a real table
+// grows past width:100% on its own, so its box width is enough.
+function requiredGridWidth(gridElement) {
+    if (gridElement.classList.contains('grid')) {
+        const style = getComputedStyle(gridElement);
+        const tracks = style.gridTemplateColumns.split(' ').map(parseFloat).filter(n => !isNaN(n));
+        if (tracks.length > 0) {
+            const gap = parseFloat(style.columnGap) || 0;
+            return tracks.reduce((sum, w) => sum + w, 0) + gap * (tracks.length - 1);
+        }
+        return gridElement.scrollWidth;
+    }
+    return gridElement.offsetWidth;
+}
+
+// Auto-detects whether the grid needs its own scrollbars, so callers never have to configure
+// anything (see .sayeh-data-grid-container in SayehDataGrid.razor.css):
+//  - columns fit: the container stays overflow:visible and the grid scrolls with the page, as it
+//    always did, so popups and editor dropdowns are never clipped;
+//  - columns wider than the container: the container becomes overflow:auto, with max-height capped
+//    to the visible height of the nearest scrolling ancestor (or the window). That keeps both
+//    scrollbars on screen, and sticky headers and Virtualize keep a bounded scroll viewport.
+// A virtualized grid stays in scroll mode once it has entered it: Virtualize may already be using
+// the container as its scroll root, and an unbounded root would make it render every item.
+function watchGridOverflow(gridElement) {
+    const container = getGridContainer(gridElement);
+    if (!container) {
+        return null;
+    }
+    const isVirtualized = container.hasAttribute('data-virtualize');
+    let frame = 0;
+    let scrollAncestor = null;
+
+    const update = () => {
+        frame = 0;
+        if (!gridElement.isConnected) {
+            return;
+        }
+        // keep watching the header cells: a column resize changes the tracks, not the table box
+        gridElement.querySelectorAll('thead th').forEach(th => resizeObserver.observe(th));
+
+        const scrolling = container.classList.contains('sayeh-scroll');
+        const overflows = requiredGridWidth(gridElement) > container.clientWidth + 1;
+        const shouldScroll = overflows || (scrolling && isVirtualized);
+
+        if (shouldScroll) {
+            const ancestor = findVerticalScrollAncestor(container.parentElement);
+            if (ancestor !== scrollAncestor) {
+                if (scrollAncestor) {
+                    resizeObserver.unobserve(scrollAncestor);
+                }
+                scrollAncestor = ancestor;
+                if (scrollAncestor) {
+                    resizeObserver.observe(scrollAncestor);
+                }
+            }
+            const available = Math.min(scrollAncestor?.clientHeight || Infinity, window.innerHeight);
+            // set the cap before switching overflow on, so the container is never an unbounded scroller
+            container.style.maxHeight = `${Math.max(available, 100)}px`;
+            container.classList.add('sayeh-scroll');
+        } else if (scrolling) {
+            container.classList.remove('sayeh-scroll');
+            container.style.maxHeight = '';
+        }
+    };
+    const schedule = () => {
+        if (!frame) {
+            frame = requestAnimationFrame(update);
+        }
+    };
+
+    const resizeObserver = new ResizeObserver(schedule);
+    resizeObserver.observe(container);
+    resizeObserver.observe(gridElement);
+    // inline grid-template-columns changes (column resize, edit-mode lock) and rows/columns being
+    // added or removed can change the required width without resizing any observed box
+    const mutationObserver = new MutationObserver(schedule);
+    mutationObserver.observe(gridElement, { attributes: true, attributeFilter: ['style'] });
+    mutationObserver.observe(gridElement, { childList: true, subtree: true });
+    window.addEventListener('resize', schedule);
+    update();
+
+    return {
+        stop: () => {
+            if (frame) {
+                cancelAnimationFrame(frame);
+            }
+            resizeObserver.disconnect();
+            mutationObserver.disconnect();
+            window.removeEventListener('resize', schedule);
+        }
+    };
+}
+
 export function init(gridElement, autoFocus) {
     if (gridElement === undefined || gridElement === null) {
         return;
     };
 
     enableColumnResizing(gridElement);
+    const overflowWatcher = watchGridOverflow(gridElement);
 
     let start = gridElement.querySelector('td:first-child');
     let currentRow;
@@ -177,6 +287,7 @@ export function init(gridElement, autoFocus) {
             document.body.removeEventListener('click', bodyClickHandler);
             document.body.removeEventListener('mousedown', bodyClickHandler);
             gridElement.removeEventListener('keydown', keyDownHandler);
+            overflowWatcher?.stop();
             delete grids[gridElement];
         }
     };
@@ -185,7 +296,9 @@ export function init(gridElement, autoFocus) {
 export function checkColumnPopupPosition(gridElement, selector) {
     const colPopup = gridElement.querySelector(selector);
     if (colPopup) {
-        const gridRect = gridElement.getBoundingClientRect();
+        // keep the popup inside the visible part of the grid: when the grid scrolls horizontally
+        // the table itself is wider than what is on screen
+        const gridRect = (getGridContainer(gridElement) ?? gridElement).getBoundingClientRect();
         const popupRect = colPopup.getBoundingClientRect();
         const leftOverhang = Math.max(0, gridRect.left - popupRect.left);
         const rightOverhang = Math.max(0, popupRect.right - gridRect.right);
@@ -496,7 +609,7 @@ function calculateVisibleRows(gridElement, rowHeight) {
         return 0;
     }
 
-    const gridContainer = gridElement.parentElement;
+    const gridContainer = (getGridContainer(gridElement) ?? gridElement).parentElement;
 
     if (!gridContainer) {
         return 0;
@@ -515,7 +628,7 @@ export function dynamicItemsPerPage(gridElement, dotNetObject, rowSize) {
             .catch(err => console.error("Error invoking Blazor method:", err));
     });
 
-    const targetElement = gridElement.parentElement;
+    const targetElement = (getGridContainer(gridElement) ?? gridElement).parentElement;
     if (targetElement) {
         observer.observe(targetElement);
     }

@@ -22,6 +22,9 @@
             FinishCollectingColumns();
         }
         <Sayeh.AspNetCore.Components.DataGrid.Infrastructure.ColumnsCollectedNotifier TItem="TItem" />
+        @* Scroll host: SayehDataGrid.razor.js (watchGridOverflow) switches it into a scroll
+           container only when the columns are wider than the space available. *@
+        <div class="sayeh-data-grid-container" data-virtualize="@Virtualize">
         <table @ref=_gridReference
                no-tabbing=@NoTabbing
                generate-header="none"
@@ -81,6 +84,7 @@
             </tbody>
 
         </table>
+        </div>
 
     </Defer>
 
