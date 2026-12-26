@@ -100,6 +100,30 @@ public class SayehHierarchyColumnTest : TestBase
     }
 
     [TestMethod]
+    public async Task BeginEdit_PickerFillsTheCell()
+    {
+        var (items, warranty) = Tree();
+        var cut = RenderGrid(new List<HierarchyTestRow> { new() { LeafId = warranty.Id, Leaf = warranty } }, items);
+
+        await EditFirstRow(cut);
+
+        StringAssert.Contains(cut.Find("fluent-text-field").GetAttribute("style"), "min-width: 100%");
+    }
+
+    [TestMethod]
+    public void Picker_WithoutWidth_LeavesTheFieldsWidthToTheTheme()
+    {
+        var (items, _) = Tree();
+        var cut = Render<SayehHierarchyPicker<IHierarchyTestNode>>(p => p
+            .Add(x => x.Items, items)
+            .Add(x => x.DisplayMember, n => n.Name)
+            .Add(x => x.ValueMember, n => NodeValue(n).ToString()));
+
+        Assert.IsFalse(cut.Find("fluent-text-field").GetAttribute("style")?.Contains("width") ?? false);
+        Assert.IsFalse(cut.Find(".fluent-autocomplete-multiselect").GetAttribute("style")?.Contains("width") ?? false);
+    }
+
+    [TestMethod]
     public async Task BeginEdit_NewRowWithZeroDoesNotPickTheGroupWithIdZero()
     {
         var (items, _) = Tree();

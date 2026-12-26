@@ -87,6 +87,13 @@ partial class SayehHierarchyPicker<TItem> where TItem : class
     [Parameter]
     public string? Label { get; set; }
 
+    /// <summary>
+    /// The field's width (e.g. <c>100%</c> to fill its container). <c>null</c> (default) sets none, so the field is as wide as
+    /// the theme's other text fields; <see cref="FluentAutocomplete{TOption}"/> alone would fill its container.
+    /// </summary>
+    [Parameter]
+    public string? Width { get; set; }
+
     #endregion
 
     #region Events
